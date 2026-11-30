@@ -469,7 +469,7 @@
         .sort(function (a, b) { return b.updated - a.updated; }).slice(0, 3);
     }
     var list = open.concat(doneToday);
-    if ($('#taskCnt')) $('#taskCnt').textContent = open.length;
+    if ($('#taskCnt')) { $('#taskCnt').textContent = open.length; $('#taskCnt').style.display = open.length ? '' : 'none'; }
     if ($('#taskHead')) $('#taskHead').textContent = (!open.length && list.length) ? '✅ 최근 완료한 카드' : '📋 작업실 할 일';
     if (!list.length) {
       box.innerHTML = '<div class="empty">할 일이 아직 없어요.<br>아래에 한 줄 적어 두면 둘 다 볼 수 있어요.</div>';
