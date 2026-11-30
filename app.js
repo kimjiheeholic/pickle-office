@@ -399,6 +399,12 @@
     if (ca) ca.innerHTML = '<img src="char-chuchupopo.png" alt="">츄츄포포 <em>' + esc(PRESENCE_LABEL[a.status] || '대기') + '</em>';
     if (cb) cb.innerHTML = '<img src="char-oiji.png" alt="">오이지 <em>' + esc(PRESENCE_LABEL[b.status] || '대기') + '</em>';
   }
+  function bindChips() {
+    ['chuchupopo', 'oiji'].forEach(function (id) {
+      var el = $('#chip' + (id === 'oiji' ? 'Oiji' : 'Chuchu'));
+      if (el) el.addEventListener('click', function () { openChar(id); });
+    });
+  }
 
   function renderStats() {
     var m = metrics();
@@ -735,8 +741,9 @@
     }
     openSheet('cardSheet');
   }
-  function openChar() {
-    var id = cfg.me;
+  function openChar(who) {
+    var id = (who && CHARS[who]) ? who : cfg.me;
+    var own = (id === cfg.me);
     var p = presence(id);
     var mine = taskList().filter(function (t) { return t.status !== 'done' && (t.owner === id || t.owner === 'both'); });
     var body = $('#charSheetBody');
@@ -744,11 +751,13 @@
     if (body) {
       body.innerHTML =
         '<div class="hintbox" style="margin-top:0">지금: <b>' + esc(PRESENCE_LABEL[p.status]) + '</b>' + (p.speech ? ' · “' + esc(p.speech) + '”' : '') + '</div>' +
-        '<div class="row-btns" style="margin-bottom:10px">' + Object.keys(PRESENCE_LABEL).map(function (s) {
-          return '<button type="button" class="btn sm' + (p.status === s ? ' primary' : '') + '" data-pstatus="' + s + '">' + PRESENCE_LABEL[s] + '</button>';
-        }).join('') + '</div>' +
-        '<div class="field"><label for="charSpeech">한마디</label><input id="charSpeech" type="text" maxlength="60" value="' + esc(p.speech) + '" placeholder="예: 오늘 응모부터 돌릴게"></div>' +
-        '<div class="row-btns" style="margin-bottom:12px"><button class="btn primary sm" type="button" id="charSay">말풍선 남기기</button></div>' +
+        (own
+          ? '<div class="row-btns" style="margin-bottom:10px">' + Object.keys(PRESENCE_LABEL).map(function (s) {
+            return '<button type="button" class="btn sm' + (p.status === s ? ' primary' : '') + '" data-pstatus="' + s + '">' + PRESENCE_LABEL[s] + '</button>';
+          }).join('') + '</div>' +
+            '<div class="field"><label for="charSpeech">한마디</label><input id="charSpeech" type="text" maxlength="60" value="' + esc(p.speech) + '" placeholder="예: 오늘 응모부터 돌릴게"></div>' +
+            '<div class="row-btns" style="margin-bottom:12px"><button class="btn primary sm" type="button" id="charSay">말풍선 남기기</button></div>'
+          : '<div class="row-btns" style="margin-bottom:10px"><button class="btn sm" type="button" data-setme="' + id + '">이 캐릭터로 조종하기</button></div>') +
         '<div class="hintbox">' + (mine.length ? '맡은 일 ' + mine.length + '개 · ' + mine.slice(0, 3).map(function (t) { return esc(t.title); }).join(' / ') : '지금 맡은 일은 없어요') + '</div>';
     }
     openSheet('charSheet');
@@ -885,8 +894,17 @@
       var cdel = t.closest('[data-cdel]');
       if (cdel && openCardKey) { delCardItem(openCardKey, cdel.getAttribute('data-cdel')); return; }
 
+      var sm = t.closest('[data-setme]');
+      if (sm) {
+        cfg.me = sm.getAttribute('data-setme'); saveCfg();
+        if ($('#msgWho')) $('#msgWho').value = cfg.me;
+        if ($('#memoAuthor')) $('#memoAuthor').value = cfg.me;
+        if ($('#quickOwner')) $('#quickOwner').value = cfg.me;
+        renderAll(); openChar(cfg.me); toast('이제 ' + CHARS[cfg.me].name + '을 조종해요');
+        return;
+      }
       var ps = t.closest('[data-pstatus]');
-      if (ps) { setPresence(cfg.me, { status: ps.getAttribute('data-pstatus') }); openChar(); return; }
+      if (ps) { setPresence(cfg.me, { status: ps.getAttribute('data-pstatus') }); openChar(cfg.me); return; }
 
       if (t.classList && t.classList.contains('overlay')) t.classList.remove('open');
     });
@@ -967,7 +985,8 @@
       toast(cfg.motion ? '움직임 ON' : '움직임 OFF');
     });
     var ch = $('#btnChar');
-    if (ch) ch.addEventListener('click', openChar);
+    if (ch) ch.addEventListener('click', function () { openChar(cfg.me); });
+    bindChips();
 
     var say = document.getElementById('charSay');
     document.addEventListener('click', function (ev) {
