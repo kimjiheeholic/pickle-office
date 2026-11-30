@@ -415,7 +415,6 @@ body.no-motion .iconbtn.live .dot{animation:none!important}
 
 /* ================= responsive ================= */
 @media (min-width:480px){
-  .notes{grid-template-columns:1fr 1fr}
   .stats{gap:9px}
   .stat .n{font-size:21px}
   .dcard .ctitle{font-size:12.5px}
@@ -425,8 +424,7 @@ body.no-motion .iconbtn.live .dot{animation:none!important}
   .app{padding:0 20px 96px}
   .brand h1{font-size:17px}
   .cards{grid-template-columns:repeat(2,1fr);gap:11px}
-  .notes{grid-template-columns:repeat(3,1fr)}
-  .board{grid-template-columns:repeat(3,1fr)}
+  .board{grid-template-columns:repeat(2,1fr)}
   .tab{font-size:9.5px}
   .tab .ti{font-size:16px}
 }
@@ -713,6 +711,6 @@ body.no-motion .iconbtn.live .dot{animation:none!important}
 <div class="toast-host" id="toastHost" aria-live="polite"></div>
 
 <!-- 앱 스크립트 (수정 후 v 값을 올리면 캐시 없이 새로 받아요) -->
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
