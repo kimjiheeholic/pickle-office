@@ -9,6 +9,7 @@
   var LOCAL_KEY = 'pickleOffice.state.v1';
   var DB_NS = 'pickleOffice';
   var DEMO_KEY = 'pickleOffice.demo.v1';
+  var ROOM_KEY = 'pickleOffice.stateRoom.v1';
 
   var CHARS = {
     chuchupopo: { id: 'chuchupopo', name: '츄츄포포', avatar: 'char-chuchupopo.png' },
@@ -124,6 +125,8 @@
     return out;
   }
   function isDemo() { try { return localStorage.getItem(DEMO_KEY) === 'demo'; } catch (e) { return false; } }
+  function localRoom() { try { return localStorage.getItem(ROOM_KEY) || 'local'; } catch (e) { return 'local'; } }
+  function setLocalRoom(room) { try { localStorage.setItem(ROOM_KEY, room || 'local'); } catch (e) {} }
   function markUser() { try { localStorage.setItem(DEMO_KEY, 'user'); } catch (e) {} }
   function loadState() {
     try {
@@ -227,7 +230,9 @@
     }).then(function (data) {
       connecting = false; remote = true;
       if (data && typeof data === 'object') {
-        state = isDemo() ? normalize(data) : mergeState(state, normalize(data));
+        var sameRoom = (localRoom() === cfg.roomCode) && !isDemo();
+        state = sameRoom ? mergeState(state, normalize(data)) : normalize(data);
+        setLocalRoom(cfg.roomCode);
         if (!state.dashboard || !state.dashboard.cards) state.dashboard = state.dashboard || {};
         persist(); markUser(); renderAll(); setConnUI();
         showStatus('ok', '연결됐어요. 이제 두 기기가 같은 비서실을 봐요.');
@@ -235,6 +240,9 @@
         toast('실시간 연결 완료');
       } else {
         // 빈 방: 예시 데이터는 올리지 않고 상태만 등록
+        state = emptyState();
+        CHAR_IDS.forEach(function (id) { state.presence[id] = { status: 'busy', speech: '', at: now(), room: 'work' }; });
+        setLocalRoom(cfg.roomCode);
         Object.keys(state.presence).forEach(function (id) { push('/presence/' + id, state.presence[id]); });
         persist(); markUser(); renderAll(); setConnUI();
         showStatus('ok', '새 방이에요. 같은 방 코드를 상대에게 알려 주세요.');
@@ -247,7 +255,7 @@
     });
   }
   function disconnectDb() {
-    remote = false; stopStream(); cfg.dbUrl = ''; saveCfg(); setConnUI();
+    remote = false; stopStream(); cfg.dbUrl = ''; saveCfg(); setLocalRoom('local'); setConnUI();
     showStatus('ok', '로컬 모드로 돌아왔어요. 이 기기에만 저장돼요.');
     toast('로컬 모드');
   }
