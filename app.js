@@ -314,7 +314,7 @@
     return Object.keys(state.tasks).map(function (id) {
       var t = state.tasks[id];
       if (!t || !t.title) return null;
-      return { id: id, title: String(t.title), owner: ownerOf(t.owner), status: STATE_LABEL[t.status] ? t.status : 'todo', at: tsOf(t) };
+      return { id: id, title: String(t.title), owner: ownerOf(t.owner), status: STATE_LABEL[t.status] ? t.status : 'todo', at: t.at || 0, updated: tsOf(t) };
     }).filter(Boolean);
   }
   function cardsOf() {
@@ -361,7 +361,7 @@
       if (t.status === 'todo') m.today++;
       else if (t.status === 'doing') m.doing++;
       else if (t.status === 'wait') m.wait++;
-      else if (t.status === 'done') m.done++;
+      else if (t.status === 'done' && isoDay(new Date(t.updated)) === today) m.done++;
     });
     items.forEach(function (x) {
       if (x.item.state === 'doing') m.doing++;
@@ -382,9 +382,11 @@
     var elD = $('#helloDate'), elT = $('#helloTitle'), elS = $('#helloSub');
     if (elD) elD.textContent = dayLabel(todayISO()) + (remote ? ' · 실시간' : ' · 로컬 모드');
     var a = presence('chuchupopo'), b = presence('oiji');
-    var doingA = taskList().filter(function (t) { return t.status === 'doing' && (t.owner === 'chuchupopo' || t.owner === 'both'); }).length;
-    var doingB = taskList().filter(function (t) { return t.status === 'doing' && (t.owner === 'oiji' || t.owner === 'both'); }).length;
-    if (elT) elT.textContent = doingA || doingB ? '둘 다 손이 바빠요' : '오늘은 둘 다 대기 중이에요';
+    var busy = ['busy', 'searching', 'meeting'];
+    var aAct = busy.indexOf(a.status) >= 0, bAct = busy.indexOf(b.status) >= 0;
+    if (elT) elT.textContent = (aAct && bAct) ? '둘 다 일하는 중이에요'
+      : (aAct || bAct) ? '한 명은 일하는 중, 한 명은 쉬는 중이에요'
+      : '지금은 둘 다 잠깐 쉬는 중이에요';
     if (elS) {
       elS.textContent = '츄츄포포 ' + (PRESENCE_LABEL[a.status] || '대기') + ' · 오이지 ' + (PRESENCE_LABEL[b.status] || '대기') +
         (remote ? ' · 방금 동기화됐어요' : ' · 방을 연결하면 실제 요약이 떠요');
@@ -442,12 +444,16 @@
   function renderHomeTasks() {
     var box = $('#homeTasks');
     if (!box) return;
-    var list = taskList().filter(function (t) { return matchFilter(t.owner); })
-      .sort(function (a, b) { return (a.status === 'done' ? 1 : 0) - (b.status === 'done' ? 1 : 0) || b.at - a.at; });
-    var open = list.filter(function (t) { return t.status !== 'done'; });
+    var all = taskList().filter(function (t) { return matchFilter(t.owner); });
+    var today = todayISO();
+    var open = all.filter(function (t) { return t.status !== 'done'; })
+      .sort(function (a, b) { return b.updated - a.updated; });
+    var doneToday = all.filter(function (t) { return t.status === 'done' && isoDay(new Date(t.updated)) === today; })
+      .sort(function (a, b) { return b.updated - a.updated; });
+    var list = open.concat(doneToday);
     if ($('#taskCnt')) $('#taskCnt').textContent = open.length;
     if (!list.length) {
-      box.innerHTML = '<div class="empty">오늘 할 일이 아직 없어요.<br>아래에 한 줄 적어 두면 둘 다 볼 수 있어요.</div>';
+      box.innerHTML = '<div class="empty">할 일이 아직 없어요.<br>아래에 한 줄 적어 두면 둘 다 볼 수 있어요.</div>';
       return;
     }
     box.innerHTML = list.slice(0, 8).map(function (t) { return taskRow(t, { del: true }); }).join('');
