@@ -464,6 +464,10 @@
       .sort(function (a, b) { return b.updated - a.updated; });
     var doneToday = all.filter(function (t) { return t.status === 'done' && isoDay(new Date(t.updated)) === today; })
       .sort(function (a, b) { return b.updated - a.updated; });
+    if (!doneToday.length) {
+      doneToday = all.filter(function (t) { return t.status === 'done'; })
+        .sort(function (a, b) { return b.updated - a.updated; }).slice(0, 3);
+    }
     var list = open.concat(doneToday);
     if ($('#taskCnt')) $('#taskCnt').textContent = open.length;
     if (!list.length) {
