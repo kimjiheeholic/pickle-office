@@ -325,7 +325,7 @@ body.no-motion .iconbtn.live .dot{animation:none!important}
 .memoform select{flex:0 0 auto;padding:8px 22px 8px 9px;border-radius:11px;border:1px solid var(--line-2);background:#FFFDF8;font-size:11px;font-weight:700;appearance:none;
   background-image:linear-gradient(45deg,transparent 50%,#A08B76 50%),linear-gradient(135deg,#A08B76 50%,transparent 50%);
   background-position:calc(100% - 13px) 54%,calc(100% - 9px) 54%;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
-.notes{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.notes{display:grid;grid-template-columns:1fr;gap:9px}
 .note{
   position:relative;padding:13px 11px 10px;border-radius:13px;
   background:linear-gradient(172deg,#FFF8DE,#FBEDC6);
@@ -361,6 +361,7 @@ body.no-motion .iconbtn.live .dot{animation:none!important}
 .status-line.show{display:block}
 .status-line.ok{background:rgba(76,154,106,.13);color:#2F7D52}
 .status-line.err{background:rgba(196,100,79,.13);color:#9C4A34}
+.ev .mini.del{margin-left:0}
 .kv{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:11px}
 .kv:last-child{border-bottom:0}
 .kv span{color:var(--sub);font-weight:700}
@@ -414,6 +415,7 @@ body.no-motion .iconbtn.live .dot{animation:none!important}
 
 /* ================= responsive ================= */
 @media (min-width:480px){
+  .notes{grid-template-columns:1fr 1fr}
   .stats{gap:9px}
   .stat .n{font-size:21px}
   .dcard .ctitle{font-size:12.5px}
@@ -711,6 +713,6 @@ body.no-motion .iconbtn.live .dot{animation:none!important}
 <div class="toast-host" id="toastHost" aria-live="polite"></div>
 
 <!-- 앱 스크립트 (수정 후 v 값을 올리면 캐시 없이 새로 받아요) -->
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
