@@ -739,6 +739,8 @@
     var card = cardsOf().filter(function (c) { return c.key === key; })[0];
     if (!card) return;
     openCardKey = key;
+    var addForm = $('#cardAdd');
+    if (addForm) addForm.style.display = '';
     if ($('#cardSheetTitle')) $('#cardSheetTitle').innerHTML = card.icon + ' ' + esc(card.title);
     var body = $('#cardSheetBody');
     if (body) {
@@ -805,6 +807,8 @@
       }).join('') : '<div class="empty">해당하는 항목이 없어요.</div>';
     }
     openCardKey = null;
+    var addForm = $('#cardAdd');
+    if (addForm) addForm.style.display = 'none';
     openSheet('cardSheet');
   }
 
