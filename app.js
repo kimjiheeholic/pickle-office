@@ -70,6 +70,175 @@
     return (d.getMonth() + 1) + '/' + d.getDate();
   }
 
+  /* ---------------- 잠금 화면 ---------------- */
+  /* 입장 비밀번호는 평문으로 두지 않고, 소금을 붙인 SHA-256 해시만 비교합니다.
+     (비밀번호를 바꾸려면 아래 LOCK_HASH 값을 새 해시로 바꾸면 됩니다.) */
+  var LOCK_KEY = 'pickleOffice.lock.v1';
+  var LOCK_SALT = 'pickle-office.v1:';
+  var LOCK_HASH = 'cd76687b03d2e1c2589ca6c3284d5680a02f1af737eef40bb66b11028c1cef2e';
+  var LOCK_MAX_FAILS = 5;
+  var lockFails = 0, lockBusy = false, appStarted = false;
+
+  function lockEl(id) { return document.getElementById(id); }
+  function lockStoreGet() { try { return localStorage.getItem(LOCK_KEY); } catch (e) { return null; } }
+  function isUnlocked() { return lockStoreGet() === LOCK_HASH; }
+  function rememberUnlock(on) {
+    try { if (on) localStorage.setItem(LOCK_KEY, LOCK_HASH); else localStorage.removeItem(LOCK_KEY); } catch (e) {}
+  }
+
+  function toHex(buf) {
+    var b = new Uint8Array(buf), s = '';
+    for (var i = 0; i < b.length; i++) s += ('0' + b[i].toString(16)).slice(-2);
+    return s;
+  }
+  /* https가 아닌 곳(file://)에서는 crypto.subtle이 없어서 같은 결과를 내는 구현을 둡니다. */
+  function sha256Fallback(str) {
+    function rot(x, n) { return (x >>> n) | (x << (32 - n)); }
+    var K = [
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+    ];
+    var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var bytes = [], i, c;
+    for (i = 0; i < str.length; i++) {
+      c = str.charCodeAt(i);
+      if (c < 0x80) bytes.push(c);
+      else if (c < 0x800) bytes.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+      else bytes.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    }
+    var bits = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    var hi = Math.floor(bits / 4294967296), lo = bits >>> 0;
+    bytes.push((hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255,
+      (lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255);
+    var w = new Array(64);
+    for (var off = 0; off < bytes.length; off += 64) {
+      for (var t = 0; t < 16; t++) {
+        w[t] = (bytes[off + t * 4] << 24) | (bytes[off + t * 4 + 1] << 16) | (bytes[off + t * 4 + 2] << 8) | bytes[off + t * 4 + 3];
+      }
+      for (t = 16; t < 64; t++) {
+        var s0 = rot(w[t - 15], 7) ^ rot(w[t - 15], 18) ^ (w[t - 15] >>> 3);
+        var s1 = rot(w[t - 2], 17) ^ rot(w[t - 2], 19) ^ (w[t - 2] >>> 10);
+        w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0;
+      }
+      var a = H[0], b = H[1], cc = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (t = 0; t < 64; t++) {
+        var S1 = rot(e, 6) ^ rot(e, 11) ^ rot(e, 25);
+        var ch = (e & f) ^ (~e & g);
+        var t1 = (h + S1 + ch + K[t] + w[t]) | 0;
+        var S0 = rot(a, 2) ^ rot(a, 13) ^ rot(a, 22);
+        var mj = (a & b) ^ (a & cc) ^ (b & cc);
+        var t2 = (S0 + mj) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = cc; cc = b; b = a; a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + cc) | 0; H[3] = (H[3] + d) | 0;
+      H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+    }
+    return H.map(function (x) { return ('00000000' + (x >>> 0).toString(16)).slice(-8); }).join('');
+  }
+  function sha256Hex(str) {
+    var text = LOCK_SALT + str;
+    try {
+      if (window.crypto && crypto.subtle && crypto.subtle.digest && window.TextEncoder) {
+        return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(toHex);
+      }
+    } catch (e) {}
+    try { return Promise.resolve(sha256Fallback(text)); } catch (e) {}
+    return { then: function () { return this; } };
+  }
+
+  function setLockMsg(msg) {
+    var m = lockEl('lockMsg');
+    if (m) m.textContent = msg || '';
+  }
+  function shakeLock() {
+    var box = lockEl('lockCard');
+    if (!box) return;
+    box.classList.remove('shake');
+    void box.offsetWidth;
+    box.classList.add('shake');
+  }
+
+  function tryUnlock(pin) {
+    if (lockBusy) return;
+    var v = String(pin || '').replace(/[^0-9a-zA-Z]/g, '');
+    var inp = lockEl('lockPin'), go = lockEl('lockGo');
+    if (!v) { setLockMsg('비밀번호를 입력해 주세요'); if (inp) inp.focus(); return; }
+    lockBusy = true;
+    if (go) go.disabled = true;
+    setLockMsg('확인 중…');
+    sha256Hex(v).then(function (h) {
+      lockBusy = false;
+      if (go) go.disabled = false;
+      if (h === LOCK_HASH) {
+        setLockMsg('');
+        if (inp) inp.value = '';
+        rememberUnlock(true);
+        revealApp();
+        return;
+      }
+      lockFails++;
+      shakeLock();
+      if (inp) inp.value = '';
+      if (lockFails >= LOCK_MAX_FAILS) {
+        setLockMsg('잠시 뒤에 다시 시도해 주세요');
+        if (inp) inp.disabled = true;
+        setTimeout(function () {
+          lockFails = 0;
+          if (inp) { inp.disabled = false; inp.focus(); }
+          setLockMsg('');
+        }, 5000);
+      } else {
+        setLockMsg('비밀번호가 맞지 않아요 (' + lockFails + '/' + LOCK_MAX_FAILS + ')');
+        if (inp) inp.focus();
+      }
+    }, function () {
+      lockBusy = false;
+      if (go) go.disabled = false;
+      setLockMsg('확인하지 못했어요. 새로고침 후 다시 시도해 주세요');
+    });
+  }
+
+  function showLockScreen() {
+    document.body.classList.add('locked');
+    setLockMsg('');
+    var inp = lockEl('lockPin');
+    if (inp) { inp.value = ''; inp.disabled = false; }
+    setTimeout(function () { if (inp) inp.focus(); }, 140);
+  }
+  function revealApp() {
+    document.body.classList.remove('locked');
+    startApp();
+  }
+  function lockNow() {
+    rememberUnlock(false);
+    showLockScreen();
+    setTimeout(function () { location.reload(); }, 40);
+  }
+
+  function bindLock() {
+    var form = lockEl('lockForm'), inp = lockEl('lockPin');
+    if (form) form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      tryUnlock(inp ? inp.value : '');
+    });
+    if (inp) inp.addEventListener('input', function () {
+      inp.value = inp.value.replace(/[^0-9a-zA-Z]/g, '').slice(0, 8);
+      if (inp.disabled) inp.value = '';
+    });
+    var lb = lockEl('lockBtn');
+    if (lb) lb.addEventListener('click', lockNow);
+    var ls = lockEl('lockNowSettings');
+    if (ls) ls.addEventListener('click', lockNow);
+  }
+
   /* ---------------- config ---------------- */
   var cfg = loadCfg();
   function loadCfg() {
@@ -1104,6 +1273,21 @@
     });
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+  function startApp() {
+    if (appStarted) return;
+    appStarted = true;
+    init();
+  }
+  function start() {
+    bindLock();
+    if (isUnlocked()) {
+      document.body.classList.remove('locked');
+      startApp();
+    } else {
+      showLockScreen();
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })();

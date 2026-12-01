@@ -413,6 +413,56 @@ body.no-motion .iconbtn.live .dot{animation:none!important}
 .toast.out{animation:tout .3s ease forwards}
 @keyframes tout{to{opacity:0;transform:translateY(5px)}}
 
+/* ================= lock screen ================= */
+body.locked{overflow:hidden}
+body.locked .app,body.locked .tabbar,body.locked .toast-host{display:none!important}
+.lock{
+  position:fixed;inset:0;z-index:300;display:none;
+  align-items:center;justify-content:center;
+  padding:24px 18px calc(24px + var(--safe-b));
+  background:
+    radial-gradient(120% 80% at 50% 0%, #FFF9EE 0%, rgba(255,249,238,0) 62%),
+    radial-gradient(90% 60% at 100% 100%, #FBEEDA 0%, rgba(251,238,218,0) 60%),
+    var(--bg);
+}
+body.locked .lock{display:flex}
+.lockcard{
+  width:100%;max-width:360px;text-align:center;
+  background:linear-gradient(180deg,#FFFDF8,#FCF3E3);
+  border:1px solid var(--line);border-radius:26px;
+  box-shadow:0 18px 44px rgba(120,85,50,.16), inset 0 1px 0 #fff;
+  padding:26px 20px 22px;
+  animation:lockin .4s cubic-bezier(.2,.9,.3,1) both;
+}
+@keyframes lockin{from{opacity:0;transform:translateY(10px) scale(.992)}to{opacity:1;transform:none}}
+.lockcard.shake{animation:shake .34s ease both}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+.lock-badge{width:46px;height:46px;margin:0 auto 12px;border-radius:16px;display:grid;place-items:center;font-size:20px;background:linear-gradient(150deg,#FFF6E3,#F4DFBE);border:1px solid rgba(180,140,95,.25);box-shadow:0 5px 12px rgba(150,102,50,.16), inset 0 1px 0 #fff}
+.lock-avatars{display:flex;justify-content:center;margin-bottom:12px}
+.lock-avatars img{width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 6px 16px rgba(120,85,50,.18);background:#FFF6E3}
+.lock-avatars img+img{margin-left:-12px}
+.lockcard h2{font-size:16px;font-weight:800;letter-spacing:-.02em}
+.lockcard p.lead{font-size:11.5px;color:var(--ink-2);margin-top:5px;line-height:1.55}
+.lockform{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.lockpin{
+  width:100%;padding:13px 12px;border-radius:14px;border:1px solid var(--line-2);
+  background:#FFFDF8;font-size:19px;font-weight:800;letter-spacing:.34em;text-align:center;
+  outline:none;color:var(--ink);
+}
+.lockpin:focus{border-color:rgba(47,168,160,.55);box-shadow:0 0 0 3px rgba(47,168,160,.14)}
+.lockpin:disabled{opacity:.6}
+.lockgo{
+  width:100%;padding:12px;border-radius:14px;font-size:12.5px;font-weight:800;
+  background:linear-gradient(150deg,#43BFB6,#2A938C);color:#F2FFFD;
+  box-shadow:0 6px 16px rgba(40,130,122,.22), inset 0 1px 0 rgba(255,255,255,.25);
+}
+.lockgo:active{transform:scale(.985)}
+.lockgo:disabled{opacity:.6}
+.lockmsg{font-size:10.5px;font-weight:800;color:#A14C36;min-height:14px;margin-top:2px}
+.lockfoot{font-size:9.5px;color:var(--sub);margin-top:14px;line-height:1.6}
+.appbar-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.iconbtn.lockbtn{padding:8px 9px;font-size:12px;line-height:1}
+
 /* ================= responsive ================= */
 @media (min-width:480px){
   .stats{gap:9px}
@@ -433,7 +483,26 @@ body.no-motion .iconbtn.live .dot{animation:none!important}
 }
 </style>
 </head>
-<body>
+<body class="locked">
+<!-- ================= 잠금 화면 ================= -->
+<div class="lock" id="lockScreen" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+  <div class="lockcard" id="lockCard">
+    <div class="lock-badge" aria-hidden="true">🔒</div>
+    <div class="lock-avatars" aria-hidden="true">
+      <img src="char-chuchupopo.png" alt="">
+      <img src="char-oiji.png" alt="">
+    </div>
+    <h2 id="lockTitle">합동 비서실 입장</h2>
+    <p class="lead">두 사람만 쓰는 비서실이에요.<br>입장 비밀번호를 입력해 주세요.</p>
+    <form class="lockform" id="lockForm" autocomplete="off">
+      <input class="lockpin" id="lockPin" type="password" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8" placeholder="••••••" aria-label="입장 비밀번호">
+      <button class="lockgo" id="lockGo" type="submit">들어가기</button>
+      <div class="lockmsg" id="lockMsg" role="status" aria-live="polite"></div>
+    </form>
+    <p class="lockfoot">한 번 들어가면 이 기기에서는 다시 묻지 않아요.<br>모르면 두 사람이 정한 번호를 확인해 주세요.</p>
+  </div>
+</div>
+
 <div class="app">
 
   <header class="appbar">
@@ -446,9 +515,12 @@ body.no-motion .iconbtn.live .dot{animation:none!important}
         <p>츄츄포포 × 오이지 합동 비서실</p>
       </div>
     </div>
-    <button class="iconbtn" id="connBtn" aria-haspopup="dialog">
-      <span class="dot" aria-hidden="true"></span><span id="connText">연결</span>
-    </button>
+    <div class="appbar-actions">
+      <button class="iconbtn lockbtn" id="lockBtn" type="button" aria-label="잠그기" title="잠그기"><span aria-hidden="true">🔒</span></button>
+      <button class="iconbtn" id="connBtn" aria-haspopup="dialog">
+        <span class="dot" aria-hidden="true"></span><span id="connText">연결</span>
+      </button>
+    </div>
   </header>
 
   <main>
@@ -645,6 +717,9 @@ body.no-motion .iconbtn.live .dot{animation:none!important}
           <button class="btn sm" type="button" id="btnMotion">움직임 ON/OFF</button>
           <button class="btn sm ghost" type="button" id="btnChar">내 캐릭터 상태</button>
         </div>
+        <div class="row-btns" style="margin-top:7px">
+          <button class="btn sm" type="button" id="lockNowSettings">🔒 지금 잠그기</button>
+        </div>
       </div>
 
       <div class="panel">
@@ -661,6 +736,7 @@ body.no-motion .iconbtn.live .dot{animation:none!important}
         <div class="hintbox" style="margin-top:0">
           이 페이지에는 실명·연락처·주소·계정 같은 개인정보를 적지 않아요. 카드·메모에는 민감한 내용 대신 할 일 제목만 남겨 주세요.
           페이지 주소를 아는 사람이 볼 수 있으니 방 코드는 길게 지어 주세요.
+          <br>입장 비밀번호로 잠겨 있어요. 한 번 들어간 기기는 기억하고, 상단 🔒 버튼으로 바로 잠글 수 있어요.
         </div>
       </div>
     </section>
@@ -711,6 +787,6 @@ body.no-motion .iconbtn.live .dot{animation:none!important}
 <div class="toast-host" id="toastHost" aria-live="polite"></div>
 
 <!-- 앱 스크립트 (수정 후 v 값을 올리면 캐시 없이 새로 받아요) -->
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>
